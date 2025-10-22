@@ -7,46 +7,39 @@
 
 import SwiftUI
 import RealityKit
-import RealityKitContent
 
 struct ContentView: View {
-
-    @State private var enlarge = false
-
     var body: some View {
         RealityView { content in
-            // Add the initial RealityKit content
-            if let scene = try? await Entity(named: "Scene", in: realityKitContentBundle) {
-                content.add(scene)
-            }
-        } update: { content in
-            // Update the RealityKit content when SwiftUI state changes
-            if let scene = content.entities.first {
-                let uniformScale: Float = enlarge ? 1.4 : 1.0
-                scene.transform.scale = [uniformScale, uniformScale, uniformScale]
-            }
-        }
-        .gesture(TapGesture().targetedToAnyEntity().onEnded { _ in
-            enlarge.toggle()
-        })
-        .toolbar {
-            ToolbarItemGroup(placement: .bottomOrnament) {
-                VStack (spacing: 12) {
-                    Button {
-                        enlarge.toggle()
-                    } label: {
-                        Text(enlarge ? "Reduce RealityView Content" : "Enlarge RealityView Content")
-                    }
-                    .animation(.none, value: 0)
-                    .fontWeight(.semibold)
-
-                    ToggleImmersiveSpaceButton()
-                }
+            let ball = ModelEntity(mesh: .generateSphere(radius: 0.05),
+                                   materials: [SimpleMaterial(color: .red, isMetallic: false)])
+            ball.position = [0, 0, -0.5]
+            
+            // Collision so it can bounce
+            ball.generateCollisionShapes(recursive: false)
+            
+            // Kinematic mode: you directly set velocity
+            ball.physicsBody = PhysicsBodyComponent(massProperties: .default,
+                                                     material: .default,
+                                                     mode: .kinematic)
+            ball.physicsMotion = PhysicsMotionComponent(linearVelocity: [0.2, 0.3, 0.1],
+                                                        angularVelocity: [0,0,0])
+            
+            content.add(ball)
+            
+            // Example of bouncing logic via timer (if desired)
+            Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
+                let p = ball.position
+                var motion = ball.physicsMotion!
+                if abs(p.x) > 1 { motion.linearVelocity.x *= -1 }
+                if abs(p.y) > 1 { motion.linearVelocity.y *= -1 }
+                if abs(p.z + 0.5) > 1 { motion.linearVelocity.z *= -1 }
+                ball.physicsMotion = motion
             }
         }
+        .edgesIgnoringSafeArea(.all)
     }
 }
-
 #Preview(windowStyle: .volumetric) {
     ContentView()
         .environment(AppModel())
